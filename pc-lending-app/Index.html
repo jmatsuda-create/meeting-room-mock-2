@@ -1,0 +1,675 @@
+
+<!doctype html>
+<html lang="ja">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    :root { color-scheme: light; }
+    body { margin: 0; background: #eef3f7; color: #182b40; font: 17px/1.65 system-ui, sans-serif; }
+    main { width: min(100% - 32px, 680px); margin: 32px auto; padding: 32px; background: white; border: 1px solid #d5e0e9; border-radius: 16px; }
+    h1 { font-size: clamp(22px, 4vw, 28px); line-height: 1.35; margin: 0; }
+    h2 { font-size: 23px; line-height: 1.4; margin: 24px 0 12px; }
+    p { margin: 8px 0 16px; }
+    .help { color: #40566c; font-size: 15px; margin: 5px 0 12px; }
+    .identity { background: #e8f0f9; border-radius: 8px; padding: 12px 16px; margin: 20px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+    label { display: block; font-weight: 650; margin: 20px 0 6px; }
+    input, select, textarea { width: 100%; min-height: 52px; padding: 12px; border: 1px solid #6f8296; border-radius: 8px; font: inherit; color: inherit; background: white; }
+    textarea { resize: vertical; min-height: 110px; }
+    button { width: 100%; min-height: 52px; font: inherit; font-weight: 700; padding: 13px 16px; margin: 14px 0 0; border: 1px solid #154db1; border-radius: 10px; background: #154db1; color: white; cursor: pointer; }
+    button.secondary { background: #fff; color: #203d5e; border-color: #7b91a7; }
+    button:disabled { background: #e3e8ef; color: #526479; border-color: #aebbc8; cursor: default; }
+    :focus-visible { outline: 3px solid #ae5700; outline-offset: 3px; }
+    .menu-action { text-align: left; padding: 18px 20px; min-height: 84px; }
+    .menu-action strong { display: block; font-size: 20px; }
+    .menu-action span { display: block; font-weight: 400; font-size: 15px; margin-top: 3px; }
+    .menu-action.return-action { color: #154581; background: #edf4fe; border-color: #96b2d8; }
+    .steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; list-style: none; padding: 0; margin: 16px 0 20px; }
+    .steps li { background: #eef2f6; color: #40566c; border-radius: 6px; padding: 7px 5px; text-align: center; font-size: 14px; }
+    .steps li[aria-current="step"] { background: #dceaff; color: #153b70; font-weight: 750; box-shadow: inset 0 -3px #154db1; }
+    .notice { padding: 14px; background: #fff6db; border: 1px solid #aa7621; border-radius: 8px; color: #583a06; }
+    dl { border: 1px solid #ccd9e5; border-radius: 10px; background: #f7f9fc; padding: 16px; margin: 16px 0; }
+    dt { color: #40566c; font-weight: 650; font-size: 15px; }
+    dd { font-weight: 650; margin: 4px 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    dd:last-child { margin-bottom: 0; }
+    #status, #error { padding: 12px 14px; border-radius: 8px; margin: 16px 0 0; }
+    #status { background: #e8f0f9; color: #203d5e; }
+    #error { background: #fff1f0; color: #8a2020; border: 1px solid #c56464; font-weight: 650; }
+    #status:empty, #error:empty { display: none; }
+    .help.over-limit { color: #8a2020; font-weight: 700; }
+    .success { background: #e9f6ee; border: 1px solid #7daa8b; border-radius: 10px; padding: 18px; color: #174d30; font-weight: 650; overflow-wrap: anywhere; }
+    @media (max-width: 480px) { main { width: calc(100% - 24px); margin: 12px auto; padding: 20px; } h2 { font-size: 21px; } }
+  </style>
+</head>
+
+<body>
+<main>
+  <h1>共用ノートPCの貸し出し</h1>
+
+  <p id="borrower" class="identity" hidden></p>
+  <p id="status" role="status" aria-live="polite"></p>
+  <p id="error" role="alert" tabindex="-1"></p>
+
+  <section id="login">
+    <h2 tabindex="-1">社員番号でログイン</h2>
+
+    <form id="loginForm">
+      <label for="userId">社員番号</label>
+      <input id="userId" required autocomplete="username"
+        inputmode="numeric" placeholder="例：1011"
+        aria-describedby="idHelp">
+
+      <p class="help" id="idHelp">
+        社員番号を入力し、ログインを押してください。
+      </p>
+
+      <button id="loginButton">ログイン</button>
+    </form>
+  </section>
+
+  <section id="menu" hidden>
+    <h2 tabindex="-1">何をしますか？</h2>
+
+    <button id="openLoan" class="menu-action">
+      <strong>PCを借りる</strong>
+      <span>空いているPCを選び、貸し出しを申し込む</span>
+    </button>
+
+    <button id="openReturn" class="menu-action return-action">
+      <strong>PCを返す</strong>
+      <span>借りているPCを返却する</span>
+    </button>
+
+    <button id="switchBorrower" class="secondary" type="button">
+      別の社員でログイン
+    </button>
+  </section>
+
+  <section id="application" hidden>
+    <h2 tabindex="-1">PCを借りる</h2>
+
+    <ol class="steps" aria-label="貸し出しの進み具合">
+      <li aria-current="step">1 入力</li>
+      <li>2 確認</li>
+      <li>3 完了</li>
+    </ol>
+
+    <p id="noDevices" class="notice" hidden>
+      現在、貸出可能なPCはありません。時間をおいて確認するか、メニューに戻ってください。
+    </p>
+
+    <form id="loanForm">
+      <label for="device">借りるPC（機種・資産番号）</label>
+      <select id="device" required aria-describedby="deviceHelp"></select>
+
+      <p class="help" id="deviceHelp">
+        PC本体の資産番号と同じものを選んでください。
+      </p>
+
+      <label for="dueDate">返却予定日</label>
+      <input id="dueDate" type="date" required aria-describedby="dateHelp">
+
+      <p class="help" id="dateHelp">
+        今日から30日後まで選べます。
+      </p>
+
+      <label for="purpose">利用目的（100文字以内）</label>
+      <textarea id="purpose" rows="3" required
+        placeholder="例：社内研修で使用するため"
+        aria-describedby="purposeCount"></textarea>
+
+      <p class="help" id="purposeCount" aria-live="polite">
+        入力済み 0 / 100文字
+      </p>
+
+      <button id="previewButton">入力内容を確認する</button>
+    </form>
+
+    <button id="loanMenu" class="secondary" data-menu>
+      メニューに戻る
+    </button>
+  </section>
+
+  <section id="return" hidden>
+    <h2 tabindex="-1">PCを返す</h2>
+
+    <p class="help">
+      返すPCを選び、実際に返却する準備ができたら「このPCを返却する」を押してください。
+    </p>
+
+    <p id="noReturns" class="notice" hidden>
+      現在、返却するPCはありません。
+    </p>
+
+    <ul id="overdueList" class="notice" hidden></ul>
+
+    <form id="returnForm">
+      <label for="returnDevice">返却するPC</label>
+      <select id="returnDevice" required></select>
+      <button id="returnButton">このPCを返却する</button>
+    </form>
+
+    <button id="returnMenu" class="secondary" data-menu>
+      メニューに戻る
+    </button>
+  </section>
+
+  <section id="confirmation" hidden>
+    <h2 tabindex="-1">貸し出し内容を確認</h2>
+
+    <ol class="steps" aria-label="貸し出しの進み具合">
+      <li>1 入力</li>
+      <li aria-current="step">2 確認</li>
+      <li>3 完了</li>
+    </ol>
+
+    <p>内容に間違いがなければ、貸し出しを確定してください。</p>
+
+    <dl>
+      <dt>機種（資産番号）</dt>
+      <dd id="confirmedDevice"></dd>
+
+      <dt>返却予定日</dt>
+      <dd id="confirmedDate"></dd>
+
+      <dt>利用目的</dt>
+      <dd id="confirmedPurpose"></dd>
+    </dl>
+
+    <button id="confirmButton">貸し出しを確定する</button>
+
+    <button id="backButton" class="secondary">
+      入力内容を修正する
+    </button>
+  </section>
+
+  <section id="done" hidden>
+    <h2 id="doneTitle" tabindex="-1">貸し出し完了</h2>
+
+    <ol id="doneSteps" class="steps" aria-label="貸し出しの進み具合">
+      <li>1 入力</li>
+      <li>2 確認</li>
+      <li aria-current="step">3 完了</li>
+    </ol>
+
+    <p id="completion" class="success" role="status"></p>
+    <p id="doneHelp" class="help"></p>
+
+    <button class="secondary" data-menu>
+      メニューに戻る
+    </button>
+  </section>
+
+</main>
+
+<script>
+  const byId = id => document.getElementById(id);
+
+  let userId;
+  let pending;
+  let hasDevices;
+
+  const confirmButton = byId('confirmButton');
+  const backButton = byId('backButton');
+
+  function show(screen) {
+    for (const id of ['login', 'menu', 'application', 'confirmation', 'return', 'done']) {
+      byId(id).hidden = id !== screen;
+    }
+
+    byId(screen).querySelector('h2')?.focus();
+  }
+
+  function showError(message) {
+    byId('error').textContent = message;
+    byId('error').focus();
+  }
+
+  function updatePurposeCount() {
+    const count = Array.from(byId('purpose').value.trim()).length;
+    const label = byId('purposeCount');
+
+    label.textContent = '入力済み ' + count + ' / 100文字' +
+      (count > 100 ? '（100文字以内にしてください）' : '');
+
+    label.classList.toggle('over-limit', count > 100);
+  }
+
+  byId('purpose').addEventListener('input', updatePurposeCount);
+
+  function run(button, status, method, input, onSuccess, onFailure) {
+    button.disabled = true;
+
+    const fields = Array.from(
+      button.closest('form')?.querySelectorAll('input, select, textarea') || []
+    ).filter(field => !field.disabled);
+
+    fields.forEach(field => {
+      field.disabled = true;
+    });
+
+    const unlock = () => {
+      button.disabled = false;
+
+      fields.forEach(field => {
+        field.disabled = false;
+      });
+    };
+
+    byId('error').textContent = '';
+    byId('status').textContent = status;
+
+    google.script.run
+      .withSuccessHandler(result => {
+        unlock();
+        byId('status').textContent = '';
+        onSuccess(result);
+      })
+      .withFailureHandler(error => {
+        unlock();
+        byId('status').textContent = '';
+
+        showError(
+          (error?.message || '通信状況を確認してください。')
+            .replace(/^Error: /, '')
+        );
+
+        if (onFailure) onFailure(error);
+      })[method](input);
+  }
+
+  byId('loginForm').addEventListener('submit', event => {
+    event.preventDefault();
+
+    if (byId('loginButton').disabled) return;
+
+    userId = byId('userId').value.trim();
+
+    run(
+      byId('loginButton'),
+      '社員情報を確認しています。',
+      'loginBorrower',
+      userId,
+      result => {
+        byId('borrower').textContent =
+          'ログイン中：' + result.name +
+          ' さん（社員番号 ' + userId + '）';
+
+        byId('borrower').hidden = false;
+        show('menu');
+      }
+    );
+  });
+
+  byId('switchBorrower').addEventListener('click', () => {
+    userId = undefined;
+    pending = null;
+    hasDevices = false;
+
+    byId('loginForm').reset();
+    byId('loanForm').reset();
+    byId('returnForm').reset();
+
+    updatePurposeCount();
+
+    byId('borrower').textContent = '';
+    byId('borrower').hidden = true;
+    byId('error').textContent = '';
+    byId('status').textContent = '';
+
+    show('login');
+    byId('userId').focus();
+  });
+
+  function loadScreen(method, onSuccess) {
+    const loan = byId('openLoan');
+    const returning = byId('openReturn');
+
+    const button = method === 'listLoanDevices'
+      ? loan
+      : returning;
+
+    const other = button === loan ? returning : loan;
+    const switchButton = byId('switchBorrower');
+
+    other.disabled = true;
+    switchButton.disabled = true;
+
+    const unlock = () => {
+      other.disabled = false;
+      switchButton.disabled = false;
+    };
+
+    run(
+      button,
+      '端末情報を読み込んでいます。',
+      method,
+      userId,
+      result => {
+        unlock();
+        onSuccess(result);
+      },
+      unlock
+    );
+  }
+
+  byId('openLoan').addEventListener('click', () => {
+    loadScreen('listLoanDevices', result => {
+      byId('loanForm').reset();
+      updatePurposeCount();
+
+      const select = byId('device');
+
+      select.replaceChildren(
+        new Option('機種を選択してください', '')
+      );
+
+      for (const device of result.devices) {
+        select.add(new Option(
+          device.model + '（' + device.assetNo + '）',
+          device.assetNo
+        ));
+      }
+
+      byId('dueDate').min = result.today;
+      byId('dueDate').max = result.latest;
+
+      byId('dateHelp').textContent =
+        '選べる日付：' +
+        result.today.replace(/-/g, '/') +
+        ' ～ ' +
+        result.latest.replace(/-/g, '/');
+
+      hasDevices = result.devices.length > 0;
+
+      byId('noDevices').hidden = hasDevices;
+      select.disabled = !hasDevices;
+      byId('dueDate').disabled = !hasDevices;
+      byId('purpose').disabled = !hasDevices;
+      byId('previewButton').disabled = !hasDevices;
+
+      show('application');
+    });
+  });
+
+  byId('openReturn').addEventListener('click', () => {
+    loadScreen('listReturns', records => {
+      const select = byId('returnDevice');
+      const overdue = byId('overdueList');
+
+      select.replaceChildren(
+        new Option('返却するPCを選択してください', '')
+      );
+
+      overdue.replaceChildren();
+
+      for (const record of records) {
+        const label = record.model
+          ? record.model + '（' + record.assetNo + '）'
+          : record.assetNo;
+
+        select.add(new Option(
+          label + (record.overdue ? '【延滞】' : ''),
+          record.id
+        ));
+
+        if (record.overdue) {
+          const line = document.createElement('li');
+
+          line.textContent =
+            record.assetNo +
+            '（延滞） 返却期限を過ぎています。このPCを返却してください。';
+
+          overdue.append(line);
+        }
+      }
+
+      overdue.hidden = !overdue.childElementCount;
+      byId('returnForm').hidden = records.length === 0;
+      byId('noReturns').hidden = records.length > 0;
+
+      show('return');
+    });
+  });
+
+  for (const button of document.querySelectorAll('[data-menu]')) {
+    button.addEventListener('click', () => {
+      byId('error').textContent = '';
+      byId('status').textContent = '';
+
+      show('menu');
+    });
+  }
+
+  // 返却処理・通信障害後の返却結果確認
+
+  let returnPending = null;
+  const returnButton = byId('returnButton');
+
+  function resetReturnAction() {
+    returnPending = null;
+
+    returnButton.textContent = 'このPCを返却する';
+    byId('returnDevice').disabled = false;
+    byId('returnMenu').disabled = false;
+  }
+
+  function recoverReturn() {
+    returnButton.textContent = '返却結果を確認';
+    byId('returnDevice').disabled = true;
+    byId('returnMenu').disabled = true;
+  }
+
+  byId('returnForm').addEventListener('submit', event => {
+    event.preventDefault();
+
+    if (returnButton.disabled) return;
+
+    if (returnPending) {
+      run(
+        returnButton,
+        '返却結果を確認しています。',
+        'checkReturnResult',
+        returnPending,
+        result => {
+          resetReturnAction();
+
+          if (result?.ok) {
+            finish(result, '返却完了');
+          } else {
+            byId('status').textContent =
+              'まだ返却されていません。「このPCを返却する」で再試行できます。';
+          }
+        },
+        recoverReturn
+      );
+
+      return;
+    }
+
+    const request = {
+      userId,
+      lendingId: byId('returnDevice').value
+    };
+
+    byId('returnMenu').disabled = true;
+
+    run(
+      returnButton,
+      '返却処理中です。',
+      'returnDevices',
+      request,
+      result => {
+        if (result.ok) {
+          resetReturnAction();
+          finish(result, '返却完了');
+
+        } else if (
+          result.message ===
+          '処理結果を確認できません。情報システム部へお問い合わせください。'
+        ) {
+          returnPending = request;
+          recoverReturn();
+
+          showError(
+            '返却結果を確認できませんでした。「返却結果を確認」を押してください。'
+          );
+
+        } else {
+          resetReturnAction();
+          showError(result.message);
+        }
+      },
+      () => {
+        returnPending = request;
+        recoverReturn();
+
+        showError(
+          '通信が切れました。接続が戻ったら「返却結果を確認」を押してください。'
+        );
+      }
+    );
+  });
+
+  // 貸出内容の確認
+
+  byId('loanForm').addEventListener('submit', event => {
+    event.preventDefault();
+
+    if (!hasDevices || byId('previewButton').disabled) return;
+
+    byId('loanMenu').disabled = true;
+
+    const unlock = () => {
+      byId('loanMenu').disabled = false;
+    };
+
+    const request = {
+      userId,
+      assetNo: byId('device').value,
+      dueDate: byId('dueDate').value,
+      purpose: byId('purpose').value
+    };
+
+    run(
+      byId('previewButton'),
+      '申請内容を確認しています。',
+      'previewLending',
+      request,
+      result => {
+        unlock();
+        pending = result;
+
+        confirmButton.textContent = '貸し出しを確定する';
+        backButton.disabled = false;
+
+        byId('confirmedDevice').textContent =
+          result.model + '（' + result.assetNo + '）';
+
+        byId('confirmedDate').textContent =
+          result.dueDate.replace(/-/g, '/');
+
+        byId('confirmedPurpose').textContent =
+          result.purpose;
+
+        show('confirmation');
+      },
+      unlock
+    );
+  });
+
+  backButton.addEventListener('click', () => {
+    if (backButton.disabled) return;
+
+    pending = null;
+    byId('error').textContent = '';
+
+    show('application');
+  });
+
+  // 貸出確定・通信障害後の貸出結果確認
+
+  confirmButton.addEventListener('click', () => {
+    if (!pending || confirmButton.disabled) return;
+
+    backButton.disabled = true;
+
+    if (confirmButton.textContent === '貸出結果を確認') {
+      run(
+        confirmButton,
+        '貸出結果を確認しています。',
+        'checkLendingResult',
+        pending,
+        result => {
+          if (result) {
+            finish(result);
+          } else {
+            byId('status').textContent =
+              'この申請は未登録です。「貸し出しを確定する」で再試行できます。';
+
+            confirmButton.textContent = '貸し出しを確定する';
+            backButton.disabled = false;
+          }
+        }
+      );
+
+      return;
+    }
+
+    const recover = () => {
+      confirmButton.textContent = '貸出結果を確認';
+    };
+
+    run(
+      confirmButton,
+      '貸出処理中です。しばらくお待ちください。',
+      'lendDevices',
+      pending,
+      result => {
+        if (result.ok) {
+          finish(result);
+          return;
+        }
+
+        showError(result.message);
+
+        if (
+          result.message ===
+          '処理結果を確認できません。情報システム部へお問い合わせください。'
+        ) {
+          recover();
+        } else {
+          backButton.disabled = false;
+        }
+      },
+      () => {
+        showError(
+          '通信が切れました。接続が戻ったら貸出結果を確認してください。'
+        );
+
+        recover();
+      }
+    );
+  });
+
+  function finish(result, title = '貸し出し完了') {
+    pending = null;
+
+    byId('doneTitle').textContent = title;
+    byId('completion').textContent = result.message;
+    byId('doneSteps').hidden = title === '返却完了';
+
+    byId('doneHelp').textContent =
+      title === '返却完了'
+        ? '続けて操作する場合や別の社員で利用する場合は、メニューに戻ってください。'
+        : '返却予定日までにPCを返してください。返すときはメニューから「PCを返す」を選びます。';
+
+    show('done');
+  }
+</script>
+</body>
+</html>
